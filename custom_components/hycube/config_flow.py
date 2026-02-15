@@ -1,89 +1,67 @@
-"""Adds config flow for Blueprint."""
+from typing import TypedDict
 
-from __future__ import annotations
-
-import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
-from slugify import slugify
+import voluptuous as vol
 
-from .api import (
-    IntegrationBlueprintApiClient,
-    IntegrationBlueprintApiClientAuthenticationError,
-    IntegrationBlueprintApiClientCommunicationError,
-    IntegrationBlueprintApiClientError,
-)
-from .const import DOMAIN, LOGGER
+from .api import HycubeApi, HycubeAuthenticationException
+from .const import DOMAIN
+
+class UserLoginInfo(TypedDict):
+    username: str
+    password: str
+    plant_id: int
 
 
-class BlueprintFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
-    """Config flow for Blueprint."""
+async def _validate_credentials(user_input: UserLoginInfo) -> str | None:
+    # Needed for UI errors on unexpected errors
+    # noinspection PyBroadException
+    try:
+        api = await HycubeApi.login(user_input["username"], user_input["password"], user_input["plant_id"])
+        async with api:
+            if await api.plant_info() is None:
+                return "no_plant"
+    except HycubeAuthenticationException:
+        return "auth"
+    except Exception as e:
+        print(e)
+        return "unknown"
 
+    return None
+
+
+class LoginConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Login Config Flow"""
     VERSION = 1
+    MINOR_VERSION = 1
 
-    async def async_step_user(
-        self,
-        user_input: dict | None = None,
-    ) -> config_entries.ConfigFlowResult:
-        """Handle a flow initialized by the user."""
-        _errors = {}
+    async def async_step_user(self, user_input: UserLoginInfo | None = None):
+        errors = {}
         if user_input is not None:
-            try:
-                await self._test_credentials(
-                    username=user_input[CONF_USERNAME],
-                    password=user_input[CONF_PASSWORD],
-                )
-            except IntegrationBlueprintApiClientAuthenticationError as exception:
-                LOGGER.warning(exception)
-                _errors["base"] = "auth"
-            except IntegrationBlueprintApiClientCommunicationError as exception:
-                LOGGER.error(exception)
-                _errors["base"] = "connection"
-            except IntegrationBlueprintApiClientError as exception:
-                LOGGER.exception(exception)
-                _errors["base"] = "unknown"
-            else:
-                await self.async_set_unique_id(
-                    ## Do NOT use this in production code
-                    ## The unique_id should never be something that can change
-                    ## https://developers.home-assistant.io/docs/config_entries_config_flow_handler#unique-ids
-                    unique_id=slugify(user_input[CONF_USERNAME])
-                )
+            result = await _validate_credentials(user_input)
+            if result is None:
+                await self.async_set_unique_id(str(user_input["plant_id"]))
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title=user_input[CONF_USERNAME],
-                    data=user_input,
+                    title=f"Plant {user_input["plant_id"]}",
+                    data=user_input
                 )
+            else:
+                errors["base"] = result
+
+        default_username = ""
+        default_password = ""
+        default_plant_id = 0
+        if user_input is not None:
+            default_username = user_input["username"]
+            default_password = user_input["password"]
+            default_plant_id = user_input["plant_id"]
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_USERNAME,
-                        default=(user_input or {}).get(CONF_USERNAME, vol.UNDEFINED),
-                    ): selector.TextSelector(
-                        selector.TextSelectorConfig(
-                            type=selector.TextSelectorType.TEXT,
-                        ),
-                    ),
-                    vol.Required(CONF_PASSWORD): selector.TextSelector(
-                        selector.TextSelectorConfig(
-                            type=selector.TextSelectorType.PASSWORD,
-                        ),
-                    ),
-                },
-            ),
-            errors=_errors,
+            data_schema=vol.Schema({
+                vol.Required("username", default=default_username): str,
+                vol.Required("password", default=default_password): str,
+                vol.Required("plant_id", default=default_plant_id): int,
+            }),
+            errors=errors,
         )
-
-    async def _test_credentials(self, username: str, password: str) -> None:
-        """Validate credentials."""
-        client = IntegrationBlueprintApiClient(
-            username=username,
-            password=password,
-            session=async_create_clientsession(self.hass),
-        )
-        await client.async_get_data()

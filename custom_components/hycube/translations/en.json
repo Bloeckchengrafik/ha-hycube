@@ -2,20 +2,21 @@
     "config": {
         "step": {
             "user": {
-                "description": "If you need help with the configuration have a look here: https://github.com/ludeeus/hycube",
+                "description": "If you need help with the configuration have a look here: https://github.com/Bloeckchengrafik/ha-hycube",
                 "data": {
                     "username": "Username",
-                    "password": "Password"
+                    "password": "Password",
+                    "plant_id": "Plant ID"
                 }
             }
         },
         "error": {
             "auth": "Username/Password is wrong.",
-            "connection": "Unable to connect to the server.",
+            "no_plant": "You don't have access to this plant",
             "unknown": "Unknown error occurred."
         },
         "abort": {
-            "already_configured": "This entry is already configured."
+            "already_configured": "This plant is already configured."
         }
     }
 }
