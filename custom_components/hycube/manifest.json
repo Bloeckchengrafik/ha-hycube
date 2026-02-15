@@ -1,0 +1,12 @@
+{
+  "domain": "hycube",
+  "name": "Hycube",
+  "codeowners": [
+    "@ludeeus"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/ludeeus/hycube",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/ludeeus/hycube/issues",
+  "version": "0.1.0"
+}
