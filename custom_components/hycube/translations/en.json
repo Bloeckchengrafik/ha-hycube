@@ -2,7 +2,7 @@
     "config": {
         "step": {
             "user": {
-                "description": "If you need help with the configuration have a look here: https://github.com/Bloeckchengrafik/ha-hycube",
+                "description": "Username & Password are the email you log in at myhycube. Plant ID is the ID shown under info",
                 "data": {
                     "username": "Username",
                     "password": "Password",
